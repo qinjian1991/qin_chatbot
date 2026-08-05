@@ -24,10 +24,81 @@ class ChatApiClient:
             transport=transport,
         )
 
-    def chat(self, message: str) -> str:
+    def register(
+        self,
+        username: str,
+        password: str,
+        email: str | None = None,
+    ) -> None:
+        """Create a user account."""
+        payload = {"username": username, "password": password, "email": email}
+        self._post_json("/api/v1/auth/register", payload)
+
+    def login(self, username: str, password: str) -> str:
+        """Authenticate and return a JWT access token."""
+        payload = self._post_json(
+            "/api/v1/auth/login",
+            {"username": username, "password": password},
+        )
+        access_token = payload.get("access_token")
+        if not isinstance(access_token, str):
+            raise ChatApiError("后端返回了无法识别的登录响应。")
+        return access_token
+
+    def create_chat_session(
+        self,
+        access_token: str,
+        title: str | None = None,
+    ) -> dict[str, Any]:
+        return self._post_json(
+            "/api/v1/chat-sessions",
+            {"title": title},
+            access_token=access_token,
+        )
+
+    def list_chat_sessions(self, access_token: str) -> list[dict[str, Any]]:
+        payload = self._request_json(
+            "GET",
+            "/api/v1/chat-sessions",
+            access_token=access_token,
+        )
+        if not isinstance(payload, list) or not all(
+            isinstance(item, dict) for item in payload
+        ):
+            raise ChatApiError("后端返回了无法识别的会话列表。")
+        return payload
+
+    def delete_chat_session(self, session_id: str, access_token: str) -> None:
+        self._request(
+            "DELETE",
+            f"/api/v1/chat-sessions/{session_id}",
+            access_token=access_token,
+        )
+
+    def get_chat_history(
+        self,
+        session_id: str,
+        access_token: str,
+    ) -> list[dict[str, Any]]:
+        payload = self._request_json(
+            "GET",
+            f"/api/v1/chat-sessions/{session_id}/messages",
+            access_token=access_token,
+        )
+        if not isinstance(payload, list) or not all(
+            isinstance(item, dict) for item in payload
+        ):
+            raise ChatApiError("后端返回了无法识别的消息历史。")
+        return payload
+
+    def chat(self, message: str, session_id: str, access_token: str) -> str:
         """Send a user message and return the assistant reply."""
         try:
-            response = self._client.post("/api/v1/chat", json={"message": message})
+            response = self._client.post(
+                "/api/v1/chat",
+                json={"message": message},
+                headers=_chat_headers(access_token, session_id),
+            )
         except httpx.RequestError as exc:
             raise ChatApiError("无法连接聊天服务，请确认后端已经启动。") from exc
 
@@ -48,13 +119,19 @@ class ChatApiClient:
             raise ChatApiError("后端返回了无法识别的响应格式。")
         return reply
 
-    def stream_chat(self, message: str) -> Iterator[str]:
+    def stream_chat(
+        self,
+        message: str,
+        session_id: str,
+        access_token: str,
+    ) -> Iterator[str]:
         """Yield assistant text chunks from the backend SSE endpoint."""
         try:
             with self._client.stream(
                 "POST",
                 "/api/v1/chat/stream",
                 json={"message": message},
+                headers=_chat_headers(access_token, session_id),
             ) as response:
                 response.raise_for_status()
                 event = "message"
@@ -85,6 +162,71 @@ class ChatApiClient:
         """Release the underlying HTTP connection pool."""
         self._client.close()
 
+    def _post_json(
+        self,
+        path: str,
+        payload: dict[str, Any],
+        *,
+        access_token: str | None = None,
+    ) -> dict[str, Any]:
+        data = self._request_json(
+            "POST",
+            path,
+            payload=payload,
+            access_token=access_token,
+        )
+        if not isinstance(data, dict):
+            raise ChatApiError("后端返回了无法识别的响应格式。")
+        return data
+
+    def _request_json(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        access_token: str | None = None,
+    ) -> Any:
+        response = self._request(
+            method,
+            path,
+            payload=payload,
+            access_token=access_token,
+        )
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise ChatApiError("后端返回了无法识别的响应格式。") from exc
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        access_token: str | None = None,
+    ) -> httpx.Response:
+        headers = (
+            _authorization_headers(access_token)
+            if access_token is not None
+            else None
+        )
+        request_kwargs: dict[str, Any] = {"headers": headers}
+        if payload is not None:
+            request_kwargs["json"] = payload
+        try:
+            response = self._client.request(
+                method,
+                path,
+                **request_kwargs,
+            )
+            response.raise_for_status()
+            return response
+        except httpx.RequestError as exc:
+            raise ChatApiError("无法连接聊天服务，请确认后端已经启动。") from exc
+        except httpx.HTTPStatusError as exc:
+            raise ChatApiError(_error_detail(exc.response)) from exc
+
 
 def _parse_sse_data(data: str) -> dict[str, Any]:
     try:
@@ -94,3 +236,23 @@ def _parse_sse_data(data: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ChatApiError("后端返回了无法识别的流式响应。")
     return payload
+
+
+def _authorization_headers(access_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {access_token}"}
+
+
+def _chat_headers(access_token: str, session_id: str) -> dict[str, str]:
+    return {
+        **_authorization_headers(access_token),
+        "X-Session-ID": session_id,
+    }
+
+
+def _error_detail(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return f"聊天服务返回错误，状态码：{response.status_code}。"
+    detail = payload.get("detail") if isinstance(payload, dict) else None
+    return detail if isinstance(detail, str) else "聊天服务请求失败。"

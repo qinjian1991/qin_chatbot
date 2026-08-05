@@ -1,11 +1,6 @@
 from typing import Any
 
 
-def build_agent_input(message: str) -> dict[str, list[dict[str, str]]]:
-    """Convert an API message into the input expected by create_agent."""
-    return {"messages": [{"role": "user", "content": message}]}
-
-
 def extract_reply(result: dict[str, Any]) -> str:
     """Extract the final assistant text from an agent result."""
     return _content_to_text(result["messages"][-1].content)
