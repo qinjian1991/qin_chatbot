@@ -75,7 +75,7 @@ The project uses **two separate PostgreSQL storage systems** on the same databas
 
 - `agent.py` — `ChatAgent` class wraps `langchain.agents.create_agent` with `ChatOpenAI` model + PostgreSQL checkpointer; singleton via `@lru_cache` on `get_chat_agent()`
 - `messages.py` — helpers to extract text from LangChain message objects (handles both string and list-of-blocks content formats)
-- `prompts/` — Jinja2 templates loaded from `system_prompt.jinja2`; `render_system_prompt()` supports keyword arguments for future dynamic context injection (currently called with no args, so the prompt is static for the process lifetime)
+- `prompts/` — the main prompt is a single Markdown/Jinja template loaded from `system_prompt.md`; the context-summary prompt remains a separate Jinja2 template because it serves a different LLM call. `render_system_prompt()` supports keyword arguments for future dynamic context injection (currently called with no args, so the prompt is static for the process lifetime)
 
 ### Auth & Security
 

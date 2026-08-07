@@ -94,6 +94,26 @@ async def get_chat_history(
     return messages
 
 
+async def get_recent_chat_messages(
+    db: AsyncSession,
+    session_id: UUID,
+    *,
+    limit: int,
+) -> list[ChatMessage]:
+    """Return recent persisted messages for an already authorized session."""
+    if limit <= 0:
+        return []
+    result = await db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.session_id == session_id)
+        .order_by(ChatMessage.id.desc())
+        .limit(limit)
+    )
+    messages = list(result)
+    messages.reverse()
+    return messages
+
+
 async def save_chat_exchange(
     db: AsyncSession,
     chat_session: ChatSession,

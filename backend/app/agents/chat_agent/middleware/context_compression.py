@@ -16,6 +16,10 @@ from langchain_core.messages.utils import count_tokens_approximately
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.runtime import Runtime
 
+from backend.app.core.config import get_settings
+
+from ..prompts import render_context_summary_system_prompt
+
 logger = logging.getLogger(__name__)
 
 CONTEXT_SUMMARY_SOURCE = "companion_summary"
@@ -30,11 +34,20 @@ class ConversationSummaryMiddleware(AgentMiddleware):
         self,
         model: BaseChatModel,
         *,
-        summary_system_prompt: str,
-        trigger_tokens: int,
-        keep_tokens: int,
+        summary_system_prompt: str | None = None,
+        trigger_tokens: int | None = None,
+        keep_tokens: int | None = None,
         token_counter: TokenCounter = count_tokens_approximately,
     ) -> None:
+        if trigger_tokens is None or keep_tokens is None:
+            settings = get_settings()
+            if trigger_tokens is None:
+                trigger_tokens = settings.chat_context_compression_trigger_tokens
+            if keep_tokens is None:
+                keep_tokens = settings.chat_context_compression_keep_tokens
+        if summary_system_prompt is None:
+            summary_system_prompt = render_context_summary_system_prompt()
+
         if trigger_tokens <= 0:
             raise ValueError("trigger_tokens must be greater than 0")
         if keep_tokens <= 0:
@@ -124,7 +137,10 @@ class ConversationSummaryMiddleware(AgentMiddleware):
 
         for index in range(len(messages) - 1, -1, -1):
             message_tokens = max(1, self.token_counter([messages[index]]))
-            if cutoff < len(messages) and retained_tokens + message_tokens > self.keep_tokens:
+            if (
+                cutoff < len(messages)
+                and retained_tokens + message_tokens > self.keep_tokens
+            ):
                 break
             retained_tokens += message_tokens
             cutoff = index

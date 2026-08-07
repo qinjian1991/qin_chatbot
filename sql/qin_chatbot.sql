@@ -1,5 +1,7 @@
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS vector;
+
 CREATE TABLE users (
     id serial PRIMARY KEY,
     email TEXT UNIQUE,

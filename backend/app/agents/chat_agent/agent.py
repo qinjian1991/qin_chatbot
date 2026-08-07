@@ -8,15 +8,14 @@ from langchain_openai import ChatOpenAI
 from backend.app.core.checkpointer import get_checkpointer
 from backend.app.core.config import get_settings
 
-from .context_compression import (
+from .middleware import (
+    ChatAgentContext,
     ConversationSummaryMiddleware,
+    LongTermMemoryMiddleware,
     is_context_summary_event,
 )
 from .messages import extract_reply, extract_text_chunk
-from .prompts import (
-    render_context_summary_system_prompt,
-    render_system_prompt,
-)
+from .prompts import render_system_prompt
 
 
 class ChatAgent:
@@ -30,28 +29,26 @@ class ChatAgent:
             base_url=settings.openai_base_url,
         )
         self.system_prompt = render_system_prompt()
-        self.context_summary_system_prompt = (
-            render_context_summary_system_prompt()
-        )
         self.checkpointer = get_checkpointer()
-        middleware = [
-            ConversationSummaryMiddleware(
-                model=self.model,
-                summary_system_prompt=self.context_summary_system_prompt,
-                trigger_tokens=settings.chat_context_compression_trigger_tokens,
-                keep_tokens=settings.chat_context_compression_keep_tokens,
-            )
-        ]
 
         self.agent_instance = create_agent(
             model=self.model,
             tools=[],
             system_prompt=self.system_prompt,
             checkpointer=self.checkpointer,
-            middleware=middleware,
+            middleware=[
+                ConversationSummaryMiddleware(self.model),
+                LongTermMemoryMiddleware(),
+            ],
+            context_schema=ChatAgentContext,
         )
 
-    async def ainvoke(self, message: str, session_id: str) -> str:
+    async def ainvoke(
+        self,
+        message: str,
+        session_id: str,
+        memories: list[str] | None = None,
+    ) -> str:
         """Return the final text reply for a user message."""
         result = await self.agent_instance.ainvoke(
             {"messages": [{"role": "user", "content": message}]},
@@ -59,6 +56,7 @@ class ChatAgent:
                 "configurable": {"thread_id": session_id},
                 "recursion_limit": 10,
             },
+            context={"long_term_memories": memories or []},
         )
         return extract_reply(result)
 
@@ -66,6 +64,7 @@ class ChatAgent:
         self,
         message: str,
         session_id: str,
+        memories: list[str] | None = None,
     ) -> AsyncIterator[str]:
         """Yield text chunks for a user message."""
         async for chunk, _metadata in self.agent_instance.astream(
@@ -74,6 +73,7 @@ class ChatAgent:
                 "configurable": {"thread_id": session_id},
                 "recursion_limit": 10,
             },
+            context={"long_term_memories": memories or []},
             stream_mode="messages",
         ):
             if is_context_summary_event(_metadata):

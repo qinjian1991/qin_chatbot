@@ -16,7 +16,7 @@ _ENVIRONMENT = Environment(
 
 def render_system_prompt(**context: Any) -> str:
     """Render the chat agent's system prompt."""
-    template = _ENVIRONMENT.get_template("system_prompt.jinja2")
+    template = _ENVIRONMENT.get_template("system_prompt.md")
     return template.render(**context).strip()
 
 

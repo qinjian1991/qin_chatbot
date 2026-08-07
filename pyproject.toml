@@ -13,9 +13,10 @@ dependencies = [
     "langchain-openai>=1.0.0,<2.0.0",
     "langgraph-checkpoint-postgres>=3.1.0,<4.0.0",
     "langsmith>=0.3.0,<1.0.0",
+    "mem0ai==2.0.12",
     "email-validator>=2.2.0,<3.0.0",
     "pydantic-settings>=2.10.0,<3.0.0",
-    "psycopg[binary]>=3.3.0,<4.0.0",
+    "psycopg[binary,pool]>=3.3.0,<4.0.0",
     "pwdlib[argon2]>=0.3.0,<1.0.0",
     "pyjwt>=2.10.0,<3.0.0",
     "sqlalchemy>=2.0.0,<3.0.0",
@@ -32,6 +33,6 @@ dev = [
 testpaths = ["tests"]
 
 [[tool.uv.index]]
-name = "aliyun"
-url = "https://mirrors.aliyun.com/pypi/simple/"
+name = "huaweicloud"
+url = "https://repo.huaweicloud.com/repository/pypi/simple/"
 default = true

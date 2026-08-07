@@ -20,7 +20,7 @@
 uv sync --dev
 ```
 
-项目已在 `pyproject.toml` 中将 uv 默认软件源配置为阿里云 PyPI 镜像，无需额外指定 `--index-url`。
+项目已在 `pyproject.toml` 中将 uv 默认软件源配置为华为云 PyPI 镜像，无需额外指定 `--index-url`。
 
 复制环境变量示例并填写你的模型配置：
 

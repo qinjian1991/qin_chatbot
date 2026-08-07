@@ -18,6 +18,11 @@ def test_dotenv_has_priority_over_environment(
     assert settings.openai_model == "file-model"
     assert settings.chat_context_compression_trigger_tokens == 5_000
     assert settings.chat_context_compression_keep_tokens == 1_800
+    assert settings.chat_memory_search_top_k == 5
+    assert settings.chat_memory_search_threshold == 0.3
+    assert settings.chat_memory_extraction_context_turns == 3
+    assert settings.chat_memory_extraction_context_max_chars == 6_000
+    assert settings.siliconflow_embedding_model == "BAAI/bge-m3"
 
 
 def test_context_compression_keep_budget_must_be_below_trigger() -> None:

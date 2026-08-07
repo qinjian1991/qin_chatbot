@@ -51,7 +51,7 @@
 
 ### 当前项目采用的工具组合
 
-当前实现位于 `backend/app/agents/chat_agent/context_compression.py`，组合关系如下：
+当前实现位于 `backend/app/agents/chat_agent/middleware/context_compression.py`，组合关系如下：
 
 ```text
 AgentMiddleware.abefore_model
@@ -66,6 +66,8 @@ AgentMiddleware.abefore_model
 总结调用带有 `lc_source=companion_summary` 元数据；流式 Chat Agent 会过滤这类内部事件。异常和空摘要都会返回 `None`，不修改当前 state。近期上下文只进入摘要调用作为校正依据，状态替换后仍保留原文，不会被摘要替代。
 
 摘要 System Prompt 独立保存在 `prompts/context_summary_system_prompt.jinja2`，通过 `render_context_summary_system_prompt()` 渲染后注入中间件。这样调整摘要内容不需要修改压缩控制流。
+
+`ConversationSummaryMiddleware(model)` 在内部渲染摘要 Prompt 并读取压缩阈值；调用方不拼装这些业务配置。Chat Agent 只通过中间件列表声明是否启用它。
 
 当前模板采用“Role、Downstream Agent、Objective、Selection Policy、Truth Boundaries、Output Structure、Output Contract”的组织方式。它面向陪聊连续性选择信息，但通过事实/感受/担忧/推测分离和固定输出结构控制失真。
 

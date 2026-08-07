@@ -36,6 +36,60 @@ class Settings(BaseSettings):
         alias="CHAT_CONTEXT_COMPRESSION_KEEP_TOKENS",
         gt=0,
     )
+    chat_memory_search_top_k: int = Field(
+        default=5,
+        alias="CHAT_MEMORY_SEARCH_TOP_K",
+        ge=1,
+        le=20,
+    )
+    chat_memory_search_threshold: float = Field(
+        default=0.3,
+        alias="CHAT_MEMORY_SEARCH_THRESHOLD",
+        ge=0,
+        le=1,
+    )
+    chat_memory_max_context_chars: int = Field(
+        default=2_000,
+        alias="CHAT_MEMORY_MAX_CONTEXT_CHARS",
+        ge=200,
+        le=20_000,
+    )
+    chat_memory_search_timeout_seconds: float = Field(
+        default=3.0,
+        alias="CHAT_MEMORY_SEARCH_TIMEOUT_SECONDS",
+        gt=0,
+        le=60,
+    )
+    chat_memory_write_timeout_seconds: float = Field(
+        default=15.0,
+        alias="CHAT_MEMORY_WRITE_TIMEOUT_SECONDS",
+        gt=0,
+        le=120,
+    )
+    chat_memory_extraction_context_turns: int = Field(
+        default=3,
+        alias="CHAT_MEMORY_EXTRACTION_CONTEXT_TURNS",
+        ge=0,
+        le=10,
+    )
+    chat_memory_extraction_context_max_chars: int = Field(
+        default=6_000,
+        alias="CHAT_MEMORY_EXTRACTION_CONTEXT_MAX_CHARS",
+        ge=500,
+        le=50_000,
+    )
+    siliconflow_api_key: SecretStr | None = Field(
+        default=None,
+        alias="SILICONFLOW_API_KEY",
+    )
+    siliconflow_base_url: str = Field(
+        default="https://api.siliconflow.cn/v1",
+        alias="SILICONFLOW_BASE_URL",
+    )
+    siliconflow_embedding_model: str = Field(
+        default="BAAI/bge-m3",
+        alias="SILICONFLOW_EMBEDDING_MODEL",
+    )
     database_host: str = Field(default="127.0.0.1", alias="DATABASE_HOST")
     database_port: int = Field(default=5432, alias="DATABASE_PORT")
     database_user: str = Field(default="postgres", alias="DATABASE_USER")
